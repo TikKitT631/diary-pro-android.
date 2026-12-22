@@ -7,9 +7,13 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
 
     steps:
       - name: Checkout project
@@ -18,22 +22,56 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip \
-            build-essential ccache libffi-dev libssl-dev zlib1g-dev \
-            libncurses5-dev libncursesw5-dev libtinfo6 cmake
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk python3-pip \
+            build-essential ccache libffi-dev libssl-dev \
+            zlib1g-dev libncurses5-dev libncursesw5-dev \
+            libtinfo6 cmake
 
       - name: Install Buildozer
         run: |
           python3 -m pip install --user --upgrade pip
-          python3 -m pip install --user buildozer==1.5.0 cython==0.29.36
+          python3 -m pip install --user \
+            buildozer==1.5.0 cython==0.29.36
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Check project files
+        run: |
+          echo "Checking project files..."
+          ls -la
+          echo "Checking buildozer.spec..."
+          test -f buildozer.spec
+          echo "buildozer.spec found!"
+
       - name: Build debug APK
-        run: buildozer android debug
+        id: build
+        run: |
+          set +e
+          buildozer -v android debug 2>&1 | tee buildozer.log
+          BUILD_STATUS=${PIPESTATUS[0]}
+          echo "Build exit code: $BUILD_STATUS"
+          exit "$BUILD_STATUS"
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Dnevnik-Pro-debug-APK
           path: bin/*.apk
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload complete build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Buildozer-Full-Log
+          path: buildozer.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Build summary
+        if: always()
+        run: |
+          echo "Build process finished."
+          echo "Check Buildozer-Full-Log artifact for details."
