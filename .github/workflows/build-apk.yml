@@ -3,10 +3,14 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-22.04
+
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
